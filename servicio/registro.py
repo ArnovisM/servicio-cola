@@ -46,5 +46,6 @@ def configurar(nivel: str) -> None:
     salida = logging.StreamHandler(sys.stdout)
     salida.setFormatter(FormatoJson())
     logging.basicConfig(level=nivel, handlers=[salida])
-    # pika registra cada paso de la conexión; solo interesan sus problemas.
-    logging.getLogger("pika").setLevel(logging.WARNING)
+    # pika escribe varias líneas y trazas por cada desconexión. El consumidor ya la
+    # registra en una sola: broker_desconectado.
+    logging.getLogger("pika").setLevel(logging.CRITICAL)
