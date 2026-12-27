@@ -24,11 +24,11 @@ def test_numero_invalido(valor):
         Config.desde_entorno({**MINIMO, "API_TIMEOUT_LECTURA": valor})
 
 
-def test_el_peor_caso_es_74_segundos():
-    assert Config.desde_entorno(MINIMO).peor_caso_por_mensaje() == 74
+def test_el_presupuesto_estimado_es_74_segundos():
+    assert Config.desde_entorno(MINIMO).presupuesto_por_mensaje() == 74
 
 
-def test_no_arranca_si_el_peor_caso_supera_el_heartbeat():
+def test_no_arranca_si_el_presupuesto_supera_el_heartbeat():
     with pytest.raises(ErrorConfiguracion, match="RABBITMQ_HEARTBEAT"):
         Config.desde_entorno({**MINIMO, "RABBITMQ_HEARTBEAT": "60"})
 

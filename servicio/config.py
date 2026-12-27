@@ -66,15 +66,21 @@ class Config:
             db_ruta=entorno.get("DB_RUTA", "resultados.db"),
             db_timeout=_numero(entorno, "DB_TIMEOUT", 5),
         )
-        if config.peor_caso_por_mensaje() >= config.rabbitmq_heartbeat:
+        if config.presupuesto_por_mensaje() >= config.rabbitmq_heartbeat:
             raise ErrorConfiguracion(
-                f"RABBITMQ_HEARTBEAT ({config.rabbitmq_heartbeat} s) debe superar el peor "
-                f"caso por mensaje ({config.peor_caso_por_mensaje():g} s)"
+                f"RABBITMQ_HEARTBEAT ({config.rabbitmq_heartbeat} s) debe superar el "
+                f"presupuesto por mensaje ({config.presupuesto_por_mensaje():g} s)"
             )
         return config
 
-    def peor_caso_por_mensaje(self) -> float:
-        """Segundos que puede tardar un mensaje. pika no atiende heartbeats mientras tanto."""
+    def presupuesto_por_mensaje(self) -> float:
+        """Segundos estimados por mensaje; pika no atiende heartbeats mientras tanto.
+
+        Es un presupuesto, no un límite garantizado: el timeout de lectura cuenta el
+        silencio entre datos, no la duración total. Una respuesta que gotea puede
+        superarlo. Si se pierde la conexión, el mensaje se reentrega y UNIQUE evita
+        la segunda fila.
+        """
         llamada = IPS_API * self.api_timeout_conexion + self.api_timeout_lectura
         llamadas = (self.api_reintentos + 1) * llamada
         esperas = self.api_reintentos * self.api_espera_tope
