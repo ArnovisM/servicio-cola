@@ -16,13 +16,19 @@ CAMPOS_EXTRA = ("intento", "duracion_ms", "resultado", "decision")
 
 @contextmanager
 def contexto_mensaje(correlacion: str) -> Iterator[None]:
-    """Todo log escrito dentro lleva los identificadores del mensaje."""
+    """Todo log escrito dentro lleva los identificadores del mensaje.
+
+    Si sale una excepción no se limpian: quien la registre todavía los necesita y
+    después llama a limpiar().
+    """
     correlation_id.set(correlacion)
-    try:
-        yield
-    finally:
-        correlation_id.set(None)
-        message_id.set(None)
+    yield
+    limpiar()
+
+
+def limpiar() -> None:
+    correlation_id.set(None)
+    message_id.set(None)
 
 
 class FormatoJson(logging.Formatter):

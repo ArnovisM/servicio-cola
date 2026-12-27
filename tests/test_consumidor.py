@@ -261,3 +261,29 @@ def test_los_logs_de_un_mensaje_invalido_llevan_su_message_id(crear):
         raiz.removeHandler(manejador)
         raiz.setLevel(logging.NOTSET)
     assert vistos["mensaje_invalido"] == vistos["mensaje_terminado"] == "abc"
+
+
+def test_la_desconexion_antes_del_ack_se_registra_con_los_datos_del_mensaje(crear):
+    vistos = []
+    manejador = logging.Handler()
+    manejador.emit = lambda r: vistos.append(
+        (r.getMessage(), registro.correlation_id.get(), registro.message_id.get())
+    )
+    log = logging.getLogger("servicio.consumidor")
+    log.addHandler(manejador)
+    log.setLevel(logging.INFO)
+    try:
+        e = crear(respuesta(200, POST))
+        e.fallas_conexion = [AMQPConnectionError()]  # antes de recibir ningún mensaje
+        e.falla_ack = [ConnectionClosedByBroker(320, "reinicio")]
+        e.ejecutar([M1], [M1])
+    finally:
+        log.removeHandler(manejador)
+        log.setLevel(logging.NOTSET)
+    assert vistos == [
+        ("broker_desconectado", None, None),
+        ("broker_conectado", None, None),
+        ("broker_desconectado", "c-1", "m-1"),
+        ("broker_conectado", None, None),
+        ("mensaje_terminado", "c-1", "m-1"),
+    ]

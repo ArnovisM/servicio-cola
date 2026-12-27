@@ -78,6 +78,7 @@ class Consumidor:
                 self._usar_una_conexion()
             except (AMQPError, OSError) as error:  # OSError: por ejemplo, falla el DNS
                 log.warning("broker_desconectado", extra={"resultado": repr(error)})
+                registro.limpiar()  # el log anterior lleva los datos del mensaje en curso
             if not self._detener.is_set():
                 self._detener.wait(self._espera)
                 self._espera = min(self._espera * 2, ESPERA_RECONEXION_MAX)

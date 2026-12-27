@@ -100,6 +100,8 @@ docker compose logs --no-log-prefix servicio | grep 'EL_CORRELATION_ID'
 
 El último evento es `mensaje_terminado`. Su `decision` dice cómo acabó: `ACK`, `DLQ`, `REENCOLAR` (se detuvo el servicio) o `BASE_CAIDA` (volverá a intentarse).
 
+Si el último es `broker_desconectado`, la conexión se cayó antes del ack: RabbitMQ entregará el mensaje otra vez y, si ya estaba guardado, saldrá `mensaje_duplicado`.
+
 Si quien publica no lo envía, el servicio lo calcula a partir del contenido y es el mismo en cada reentrega.
 
 Para ver los últimos resultados guardados:
