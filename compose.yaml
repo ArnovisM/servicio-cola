@@ -1,0 +1,37 @@
+name: servicio-cola
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.2
+    hostname: rabbitmq  # RabbitMQ guarda sus datos según el nombre del equipo
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?falta RABBITMQ_USER en .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?falta RABBITMQ_PASSWORD en .env}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+    restart: unless-stopped
+
+  servicio:
+    build: .
+    env_file: .env
+    environment:
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - datos:/datos
+    # Alcanza para la llamada en curso (11 s) y las esperas de SQLite (15 s).
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  rabbitmq:
+  datos:
