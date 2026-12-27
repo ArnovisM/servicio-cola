@@ -53,7 +53,6 @@ class Procesador:
 
     def _procesar(self, cuerpo: bytes, correlation_id: str) -> None:
         mensaje = Mensaje.desde_json(cuerpo, correlation_id)
-        registro.message_id.set(mensaje.message_id)
 
         if self._repositorio.existe(mensaje.message_id):
             log.info("mensaje_duplicado")

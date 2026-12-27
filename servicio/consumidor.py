@@ -118,7 +118,6 @@ class Consumidor:
         decision = self._procesador.procesar(cuerpo, registro.correlation_id.get())
         if decision is Decision.ACK:
             canal.basic_ack(tag)
-            self._salud.base = True
         elif decision is Decision.DLQ:
             canal.basic_nack(tag, requeue=False)
         else:
@@ -129,3 +128,5 @@ class Consumidor:
         if decision is Decision.BASE_CAIDA:
             self._salud.base = False
             self._detener.wait(ESPERA_BASE_CAIDA)
+        else:
+            self._salud.base = self._repositorio.disponible()

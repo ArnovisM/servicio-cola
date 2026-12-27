@@ -11,7 +11,7 @@ import pytest
 from pika.exceptions import AMQPConnectionError, ConnectionClosedByBroker
 
 from servicio.cliente_api import ClienteApi
-from servicio import consumidor
+from servicio import consumidor, registro
 from servicio.consumidor import Consumidor
 from servicio.procesador import Procesador
 from servicio.repositorio import Repositorio
@@ -228,3 +228,36 @@ def test_las_colas_son_durables_y_la_principal_apunta_a_la_dlq():
 def test_la_conexion_pide_el_heartbeat_configurado(monkeypatch):
     monkeypatch.setattr(consumidor.pika, "BlockingConnection", lambda parametros: parametros)
     assert consumidor.conectar(CONFIG).heartbeat == 120
+
+
+def test_ready_no_depende_de_la_api_cuando_la_base_se_recupera(crear):
+    e = crear(respuesta(200, POST), respuesta(500))
+    otro = Repositorio(str(e.ruta), 1)
+    otro._conexion.execute("BEGIN IMMEDIATE")
+    esperar = e.detener.wait
+
+    def la_base_se_recupera_en_la_pausa(segundos):
+        if segundos == consumidor.ESPERA_BASE_CAIDA:
+            otro._conexion.rollback()
+        return esperar(segundos)
+
+    e.detener.wait = la_base_se_recupera_en_la_pausa
+    e.ejecutar([M1, M1])  # en la reentrega la base está sana y la API, caída
+    otro.cerrar()
+    assert e.eventos == [("reencolar", 0), ("dlq", 0)]
+    assert e.salud.base is True
+
+
+def test_los_logs_de_un_mensaje_invalido_llevan_su_message_id(crear):
+    vistos = {}
+    manejador = logging.Handler()
+    manejador.emit = lambda r: vistos.update({r.getMessage(): registro.message_id.get()})
+    raiz = logging.getLogger("servicio")
+    raiz.addHandler(manejador)
+    raiz.setLevel(logging.INFO)
+    try:
+        crear().ejecutar([b'{"message_id": "abc", "post_id": "1"}'])
+    finally:
+        raiz.removeHandler(manejador)
+        raiz.setLevel(logging.NOTSET)
+    assert vistos["mensaje_invalido"] == vistos["mensaje_terminado"] == "abc"
