@@ -82,7 +82,7 @@ docker compose logs --no-log-prefix --tail 30 servicio
 |---|---|---|---|
 | **Crece `posts`** | `consumers` en 0: el servicio no está conectado. En 1: procesa lento | Con 0, `docker compose up -d` y revisa los logs. Con 1, mira `duracion_ms` en `llamada_api`. Si `live` da 503, `docker compose restart servicio` | Sigue creciendo 15 minutos después |
 | **Crece `posts.dlq`** | `docker compose logs --no-log-prefix servicio \| grep -E 'falla_tecnica\|mensaje_invalido\|error_no_previsto'` y lee `resultado` | `HTTP 5xx` o `Timeout`: fila "API caída". `HTTP 401` o `403`: fila "Credencial de la API". `mensaje_invalido`: avisa a quien publica; reprocesar no sirve | `error_no_previsto`: es un bug, escala con la traza |
-| **API caída** | `docker compose exec -T servicio python -c "import os, requests; print(requests.get(os.getenv('API_URL', 'https://jsonplaceholder.typicode.com') + '/posts/1', timeout=5).status_code)"` | Los mensajes van a la DLQ y no se pierden. Si va para largo, `docker compose stop servicio`: se acumulan en `posts`. Cuando vuelva, arranca y reprocesa la DLQ | Más de 1 hora, o si el proveedor no responde |
+| **API caída** | `docker compose exec -T servicio python -c "import os, requests; print(requests.get(os.getenv('API_URL', 'https://jsonplaceholder.typicode.com') + '/posts/1', timeout=5).status_code)"` | Los mensajes van a la DLQ (ver el límite de ese paso en [Limitaciones](#limitaciones)). Si va para largo, `docker compose stop servicio`: se acumulan en `posts`. Cuando vuelva, arranca y reprocesa la DLQ | Más de 1 hora, o si el proveedor no responde |
 | **Credencial de la API** (401 o 403) | `HTTP 401` o `HTTP 403` en los logs | **Detén ya el servicio** con `docker compose stop servicio`: no se reintenta y la cola pasa muy rápido a la DLQ. La API actual es pública; si esto aparece, algo cambió en ella | De inmediato, al dueño de la API |
 | **Credencial de RabbitMQ** | `ready` con `"broker": false` y `ACCESS_REFUSED` en los logs | Cambiar `.env` no cambia la clave que RabbitMQ ya guardó. Ejecuta `docker compose exec -T rabbitmq rabbitmqctl change_password USUARIO CLAVE` con los valores de `.env` y `docker compose up -d` | Si sigue `ACCESS_REFUSED` |
 | **RabbitMQ caído** | `docker compose ps` no lo muestra `healthy`; `broker_desconectado` en los logs | `docker compose up -d rabbitmq`. El servicio reconecta solo, con esperas de hasta 30 s. No lo reinicies | No queda `healthy` en 5 minutos: `docker compose logs --tail 50 rabbitmq` |
@@ -143,6 +143,7 @@ pytest
 ## Limitaciones
 
 - **Los tiempos son presupuestos, no garantías.** Un mensaje tiene un presupuesto estimado de 79 s, por debajo del heartbeat de 120 s. El timeout de lectura limita el silencio entre datos, no la duración total: una respuesta que gotea puede superarlo. Si RabbitMQ corta la conexión, o Docker mata el proceso a los 30 s del `stop`, el mensaje se reentrega y no se duplica la fila.
+- **El paso a la DLQ no está garantizado.** Con colas clásicas, RabbitMQ quita el mensaje de `posts` sin confirmar que `posts.dlq` lo recibió. Si esa cola no está disponible, o RabbitMQ se cae en ese instante, el mensaje se puede perder. Ambas colas son durables, pero viven en un solo nodo. Para saber qué se envió a la DLQ, busca `"decision": "DLQ"` en los logs: trae el `message_id`, salvo que el mensaje fuera ilegible. Como no quedó guardado en la base, quien publica puede reenviarlo con el mismo `message_id`.
 - **Con la cola vacía, `ready` detecta la base bloqueada, pero no el disco lleno.** Ese caso aparece con el primer mensaje.
 - **`ready` puede tardar hasta 120 s** en notar un bucle trabado, y no nota la caída de RabbitMQ mientras procesa un mensaje.
 - **Mientras la base no acepta escrituras, la API se vuelve a llamar** en cada intento, aproximadamente cada 5 a 10 s.
@@ -151,6 +152,7 @@ pytest
 ## Pendientes
 
 - **Pausar el consumo si la API cae:** útil con volúmenes altos; se dejó fuera por simplicidad.
+- **Garantizar el paso a la DLQ:** pide colas quorum con `at-least-once`; se dejó fuera por simplicidad.
 - **Reemplazar `BlockingConnection`:** pika 1.5 la marca como obsoleta y la quitará en la 2.0. La versión está fijada; el reemplazo usa otro hilo y complica el código.
 - **Métricas y alertas automáticas:** hoy se revisan con los comandos de este documento.
 - **Rotación de los logs de Docker:** depende del equipo donde se despliegue. Sin ella, los logs pueden llenar el disco.
