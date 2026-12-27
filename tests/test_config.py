@@ -33,5 +33,10 @@ def test_no_arranca_si_el_presupuesto_supera_el_heartbeat():
         Config.desde_entorno({**MINIMO, "RABBITMQ_HEARTBEAT": "60"})
 
 
+def test_nivel_de_log_invalido():
+    with pytest.raises(ErrorConfiguracion, match="LOG_NIVEL"):
+        Config.desde_entorno({**MINIMO, "LOG_NIVEL": "todo"})
+
+
 def test_la_clave_no_aparece_al_imprimir_la_configuracion():
     assert "secreta" not in repr(Config.desde_entorno(MINIMO))

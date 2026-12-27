@@ -1,0 +1,50 @@
+"""Logs JSON a stdout. Los identificadores del mensaje viajan en contextvars."""
+
+import json
+import logging
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import UTC, datetime
+
+correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
+message_id: ContextVar[str | None] = ContextVar("message_id", default=None)
+
+CAMPOS_EXTRA = ("intento", "duracion_ms", "resultado", "decision")
+
+
+@contextmanager
+def contexto_mensaje(correlacion: str) -> Iterator[None]:
+    """Todo log escrito dentro lleva los identificadores del mensaje."""
+    correlation_id.set(correlacion)
+    try:
+        yield
+    finally:
+        correlation_id.set(None)
+        message_id.set(None)
+
+
+class FormatoJson(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        datos = {
+            "momento": datetime.fromtimestamp(record.created, UTC).isoformat(),
+            "nivel": record.levelname,
+            "evento": record.getMessage(),
+            "correlation_id": correlation_id.get(),
+            "message_id": message_id.get(),
+        }
+        for campo in CAMPOS_EXTRA:
+            if hasattr(record, campo):
+                datos[campo] = getattr(record, campo)
+        if record.exc_info:
+            datos["traza"] = self.formatException(record.exc_info)
+        return json.dumps(datos, ensure_ascii=False, default=str)
+
+
+def configurar(nivel: str) -> None:
+    salida = logging.StreamHandler(sys.stdout)
+    salida.setFormatter(FormatoJson())
+    logging.basicConfig(level=nivel, handlers=[salida])
+    # pika registra cada paso de la conexión; solo interesan sus problemas.
+    logging.getLogger("pika").setLevel(logging.WARNING)

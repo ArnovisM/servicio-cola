@@ -47,6 +47,8 @@ class Config:
     api_timeout_lectura: float
     db_ruta: str
     db_timeout: float
+    salud_puerto: int
+    log_nivel: str
 
     @classmethod
     def desde_entorno(cls, entorno: Mapping[str, str]) -> "Config":
@@ -65,7 +67,11 @@ class Config:
             api_timeout_lectura=_numero(entorno, "API_TIMEOUT_LECTURA", 5),
             db_ruta=entorno.get("DB_RUTA", "resultados.db"),
             db_timeout=_numero(entorno, "DB_TIMEOUT", 5),
+            salud_puerto=_numero(entorno, "SALUD_PUERTO", 8080, int),
+            log_nivel=entorno.get("LOG_NIVEL", "INFO"),
         )
+        if config.log_nivel not in ("DEBUG", "INFO", "WARNING", "ERROR"):
+            raise ErrorConfiguracion(f"LOG_NIVEL no es válido: {config.log_nivel!r}")
         if config.presupuesto_por_mensaje() >= config.rabbitmq_heartbeat:
             raise ErrorConfiguracion(
                 f"RABBITMQ_HEARTBEAT ({config.rabbitmq_heartbeat} s) debe superar el "
