@@ -2,10 +2,10 @@
 
 import json
 import sqlite3
-import threading
 
 import requests
 
+from servicio.apagado import Apagado
 from servicio.config import Config
 
 POST = {"userId": 1, "id": 1, "title": "t", "body": "b"}
@@ -37,7 +37,7 @@ class SesionFalsa:
         return r
 
 
-class EventoFalso(threading.Event):
+class EventoFalso(Apagado):
     """Anota las esperas sin esperar. Con detener=True, SIGTERM llega en la primera."""
 
     def __init__(self, detener=False):
@@ -50,6 +50,9 @@ class EventoFalso(threading.Event):
         if self.detener:
             self.set()
         return self.is_set()
+
+    def clear(self):
+        self._pedido = False
 
 
 def filas(ruta):

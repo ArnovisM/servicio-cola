@@ -4,11 +4,11 @@ import logging
 import os
 import signal
 import sys
-from threading import Event
 
 import requests
 
 from servicio import registro
+from servicio.apagado import Apagado
 from servicio.cliente_api import ClienteApi
 from servicio.config import Config, ErrorConfiguracion
 from servicio.consumidor import Consumidor
@@ -30,8 +30,8 @@ def main() -> int:
         log.error("arranque_fallido", extra={"resultado": str(error)})
         return 1
 
-    # El manejador solo activa el evento; el bucle decide cuándo parar.
-    detener = Event()
+    # El manejador solo activa el aviso; el bucle decide cuándo parar.
+    detener = Apagado()
     signal.signal(signal.SIGTERM, lambda *_: detener.set())
     signal.signal(signal.SIGINT, lambda *_: detener.set())
 

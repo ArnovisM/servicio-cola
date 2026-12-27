@@ -4,13 +4,13 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
-from threading import Event
 
 import pika
 from pika.adapters.blocking_connection import BlockingChannel
 from pika.exceptions import AMQPError
 
 from servicio import registro
+from servicio.apagado import Apagado
 from servicio.config import Config
 from servicio.procesador import Decision, Procesador
 from servicio.repositorio import Repositorio
@@ -59,7 +59,7 @@ class Consumidor:
         procesador: Procesador,
         repositorio: Repositorio,
         salud: EstadoSalud,
-        detener: Event,
+        detener: Apagado,
         conectar: Callable[[Config], pika.BlockingConnection] = conectar,
     ) -> None:
         self._config = config

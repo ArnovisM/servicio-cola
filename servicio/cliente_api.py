@@ -4,12 +4,12 @@ import logging
 import random
 import time
 from collections.abc import Callable
-from threading import Event
 from typing import Any
 from urllib.parse import quote
 
 import requests
 
+from servicio.apagado import Apagado
 from servicio.config import Config
 from servicio.errores import (
     Interrumpido,
@@ -27,7 +27,7 @@ class ClienteApi:
     def __init__(
         self,
         config: Config,
-        detener: Event,
+        detener: Apagado,
         sesion: requests.Session,
         azar: Callable[[float, float], float] = random.uniform,
     ) -> None:

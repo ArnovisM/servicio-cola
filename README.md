@@ -145,7 +145,6 @@ pytest
 - **`ready` puede tardar hasta 120 s** en notar un bucle trabado, y no nota la caída de RabbitMQ mientras procesa un mensaje.
 - **Mientras la base no acepta escrituras, la API se vuelve a llamar** en cada intento, aproximadamente cada 5 a 10 s.
 - **`Retry-After` en formato de fecha se ignora** y se usa la espera normal.
-- **Señal en un instante exacto:** `Event.set()` desde el manejador de SIGTERM podría bloquearse si coincide con el candado interno de `wait()`. No se ha reproducido. Docker mataría el proceso y el mensaje se reentregaría.
 
 ## Pendientes
 
