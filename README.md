@@ -18,7 +18,7 @@ Necesitas Docker con Compose. Los comandos se ejecutan en esta carpeta, con Bash
 
 ```bash
 cp .env.example .env        # cambia RABBITMQ_PASSWORD antes de seguir
-docker compose up -d --build
+docker compose up -d --build --wait   # espera a que esté sano
 curl -s http://127.0.0.1:8080/health/ready
 ```
 
