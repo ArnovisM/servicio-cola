@@ -28,7 +28,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - datos:/datos
-    # Alcanza para la llamada en curso (11 s) y las esperas de SQLite (15 s).
+    # Alcanza hasta el ack: la llamada en curso (11 s) y las esperas de SQLite (15 s).
     stop_grace_period: 30s
     restart: unless-stopped
 

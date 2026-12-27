@@ -140,7 +140,7 @@ pytest
 
 ## Limitaciones
 
-- **Los tiempos son presupuestos, no garantías.** Un mensaje tiene un presupuesto estimado de 74 s, por debajo del heartbeat de 120 s. El timeout de lectura limita el silencio entre datos, no la duración total: una respuesta que gotea puede superarlo. Si RabbitMQ corta la conexión, o Docker mata el proceso a los 30 s del `stop`, el mensaje se reentrega y no se duplica la fila.
+- **Los tiempos son presupuestos, no garantías.** Un mensaje tiene un presupuesto estimado de 79 s, por debajo del heartbeat de 120 s. El timeout de lectura limita el silencio entre datos, no la duración total: una respuesta que gotea puede superarlo. Si RabbitMQ corta la conexión, o Docker mata el proceso a los 30 s del `stop`, el mensaje se reentrega y no se duplica la fila.
 - **Con la cola vacía, `ready` detecta la base bloqueada, pero no el disco lleno.** Ese caso aparece con el primer mensaje.
 - **`ready` puede tardar hasta 120 s** en notar un bucle trabado, y no nota la caída de RabbitMQ mientras procesa un mensaje.
 - **Mientras la base no acepta escrituras, la API se vuelve a llamar** en cada intento, aproximadamente cada 5 a 10 s.

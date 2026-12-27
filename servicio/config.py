@@ -8,8 +8,9 @@ import requests
 
 # requests aplica el timeout de conexión a cada IP; la API publica dos IPv4.
 IPS_API = 2
-# Esperas posibles por bloqueo de SQLite: consulta previa, INSERT y COMMIT.
-ESPERAS_DB = 3
+# Esperas posibles por bloqueo de SQLite: consulta previa, INSERT, COMMIT y la
+# comprobación de salud que sigue al ack.
+ESPERAS_DB = 4
 
 
 class ErrorConfiguracion(Exception):
@@ -99,7 +100,9 @@ class Config:
         return config
 
     def presupuesto_por_mensaje(self) -> float:
-        """Segundos estimados por mensaje; pika no atiende heartbeats mientras tanto.
+        """Segundos estimados entre dos vueltas del bucle, con un mensaje de por medio.
+
+        pika no atiende heartbeats mientras tanto y /health/live no ve avance.
 
         Es un presupuesto, no un límite garantizado: el timeout de lectura cuenta el
         silencio entre datos, no la duración total. Una respuesta que gotea puede
