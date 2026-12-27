@@ -1,2 +1,8 @@
 pika==1.5.2
 requests==2.34.2
+
+# Dependencias de requests
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.1
