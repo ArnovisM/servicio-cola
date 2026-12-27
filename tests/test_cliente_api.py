@@ -20,6 +20,7 @@ def test_exito_envia_timeout_y_correlacion():
     assert url.endswith("/posts/1")
     assert opciones["timeout"] == (3, 5)
     assert opciones["headers"] == {"X-Correlation-ID": "c-1"}
+    assert opciones["allow_redirects"] is False
 
 
 @pytest.mark.parametrize(
@@ -93,6 +94,14 @@ def test_retry_after_respetado_hasta_el_tope(retry_after, esperado):
     cliente, _, evento = crear(respuesta(429, Retry_After=retry_after), respuesta(200, POST))
     cliente.consultar(1, "c-1")
     assert evento.esperas == [esperado]
+
+
+def test_la_espera_suma_azar_sin_pasar_el_tope():
+    evento = EventoFalso()
+    cliente = ClienteApi(CONFIG, evento, SesionFalsa(respuesta(500)), azar=lambda a, b: b)
+    with pytest.raises(TecnicoTransitorio):
+        cliente.consultar(1, "c-1")
+    assert evento.esperas == [2, 3, 5]
 
 
 def test_sigterm_interrumpe_la_espera():

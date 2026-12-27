@@ -11,6 +11,7 @@ import pytest
 from pika.exceptions import AMQPConnectionError, ConnectionClosedByBroker
 
 from servicio.cliente_api import ClienteApi
+from servicio import consumidor
 from servicio.consumidor import Consumidor
 from servicio.procesador import Procesador
 from servicio.repositorio import Repositorio
@@ -34,6 +35,9 @@ class CanalFalso:
 
     def consume(self, cola, inactivity_timeout):
         for tag, cuerpo in enumerate(self.mensajes, 1):
+            if cuerpo is None:  # un ciclo sin mensajes
+                yield None, None, None
+                continue
             propiedades = SimpleNamespace(correlation_id=self.correlation_id)
             yield SimpleNamespace(delivery_tag=tag), propiedades, cuerpo
         self.entorno.detener.set()
@@ -195,3 +199,32 @@ def test_correlation_id_generado_se_conserva_en_la_reentrega(crear):
     e.ejecutar([M1], correlation_id=None)
     primero, segundo = [o["headers"]["X-Correlation-ID"] for _, o in e.sesion.llamadas]
     assert primero == segundo == filas(e.ruta)[0][2]
+
+
+def test_sin_mensajes_tambien_detecta_la_base_bloqueada(crear):
+    e = crear()
+    e.salud.base = True
+    otro = Repositorio(str(e.ruta), 1)
+    otro._conexion.execute("BEGIN IMMEDIATE")
+    e.ejecutar([None])
+    otro.cerrar()
+    assert e.salud.base is False
+
+
+def test_las_colas_son_durables_y_la_principal_apunta_a_la_dlq():
+    colas = {}
+    canal = SimpleNamespace(
+        exchange_declare=lambda nombre, **k: colas.update({nombre: k}),
+        queue_declare=lambda nombre, **k: colas.update({nombre: k}),
+        queue_bind=lambda cola, exchange, routing_key: colas.update(enlace=(cola, exchange, routing_key)),
+    )
+    consumidor.declarar_colas(canal, "posts")
+    assert all(colas[n]["durable"] for n in ("posts", "posts.dlq", "posts.dlx"))
+    assert colas["posts"]["arguments"]["x-dead-letter-exchange"] == "posts.dlx"
+    assert colas["posts"]["arguments"]["x-dead-letter-routing-key"] == "posts.dlq"
+    assert colas["enlace"] == ("posts.dlq", "posts.dlx", "posts.dlq")
+
+
+def test_la_conexion_pide_el_heartbeat_configurado(monkeypatch):
+    monkeypatch.setattr(consumidor.pika, "BlockingConnection", lambda parametros: parametros)
+    assert consumidor.conectar(CONFIG).heartbeat == 120
