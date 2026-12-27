@@ -47,7 +47,7 @@ Se validan al arrancar. Todas están en `.env.example`.
 | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | obligatorias | Acceso a RabbitMQ |
 | `RABBITMQ_COLA` | `posts` | Cola principal; la de fallidos es `<cola>.dlq` |
 | `RABBITMQ_HEARTBEAT` | `120` | Segundos; debe superar el presupuesto por mensaje |
-| `API_URL` | jsonplaceholder | Dirección de la API |
+| `API_URL` | jsonplaceholder | Servidor de la API, sin ruta: `https://servidor` |
 | `API_REINTENTOS` | `3` | Reintentos después de la primera llamada |
 | `API_ESPERA_BASE`, `API_ESPERA_TOPE` | `1`, `5` | Esperas de 1, 2 y 4 s más un azar; nunca sobre el tope |
 | `API_TIMEOUT_CONEXION`, `API_TIMEOUT_LECTURA` | `3`, `5` | Segundos por llamada |

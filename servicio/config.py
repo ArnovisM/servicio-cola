@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 # requests aplica el timeout de conexión a cada IP; la API publica dos IPv4.
 IPS_API = 2
@@ -13,11 +14,22 @@ class ErrorConfiguracion(Exception):
     """Falta una variable o su valor no sirve."""
 
 
-def _obligatoria(entorno: Mapping[str, str], nombre: str) -> str:
-    valor = entorno.get(nombre, "")
+def _texto(entorno: Mapping[str, str], nombre: str, defecto: str = "") -> str:
+    """Sin valor por defecto, la variable es obligatoria. Vacía nunca sirve."""
+    valor = entorno.get(nombre, defecto)
     if not valor:
-        raise ErrorConfiguracion(f"Falta la variable obligatoria {nombre}")
+        raise ErrorConfiguracion(f"Falta la variable {nombre} o está vacía")
     return valor
+
+
+def _servidor(entorno: Mapping[str, str], nombre: str, defecto: str) -> str:
+    """Solo https://servidor. Una ruta de más daría 404 falsos, que se guardarían."""
+    url = _texto(entorno, nombre, defecto).rstrip("/")
+    partes = urlsplit(url)
+    sobra = partes.path or partes.query or partes.fragment
+    if partes.scheme not in ("http", "https") or not partes.hostname or sobra:
+        raise ErrorConfiguracion(f"{nombre} debe ser como https://servidor, sin ruta: {url!r}")
+    return url
 
 
 def _numero(entorno: Mapping[str, str], nombre: str, defecto: float, tipo: type = float):
@@ -53,19 +65,19 @@ class Config:
     @classmethod
     def desde_entorno(cls, entorno: Mapping[str, str]) -> "Config":
         config = cls(
-            rabbitmq_user=_obligatoria(entorno, "RABBITMQ_USER"),
-            rabbitmq_password=_obligatoria(entorno, "RABBITMQ_PASSWORD"),
-            rabbitmq_host=entorno.get("RABBITMQ_HOST", "localhost"),
+            rabbitmq_user=_texto(entorno, "RABBITMQ_USER"),
+            rabbitmq_password=_texto(entorno, "RABBITMQ_PASSWORD"),
+            rabbitmq_host=_texto(entorno, "RABBITMQ_HOST", "localhost"),
             rabbitmq_port=_numero(entorno, "RABBITMQ_PORT", 5672, int),
-            rabbitmq_cola=entorno.get("RABBITMQ_COLA", "posts"),
+            rabbitmq_cola=_texto(entorno, "RABBITMQ_COLA", "posts"),
             rabbitmq_heartbeat=_numero(entorno, "RABBITMQ_HEARTBEAT", 120, int),
-            api_url=entorno.get("API_URL", "https://jsonplaceholder.typicode.com"),
+            api_url=_servidor(entorno, "API_URL", "https://jsonplaceholder.typicode.com"),
             api_reintentos=_numero(entorno, "API_REINTENTOS", 3, int),
             api_espera_base=_numero(entorno, "API_ESPERA_BASE", 1),
             api_espera_tope=_numero(entorno, "API_ESPERA_TOPE", 5),
             api_timeout_conexion=_numero(entorno, "API_TIMEOUT_CONEXION", 3),
             api_timeout_lectura=_numero(entorno, "API_TIMEOUT_LECTURA", 5),
-            db_ruta=entorno.get("DB_RUTA", "resultados.db"),
+            db_ruta=_texto(entorno, "DB_RUTA", "resultados.db"),
             db_timeout=_numero(entorno, "DB_TIMEOUT", 5),
             salud_puerto=_numero(entorno, "SALUD_PUERTO", 8080, int),
             log_nivel=entorno.get("LOG_NIVEL", "INFO"),

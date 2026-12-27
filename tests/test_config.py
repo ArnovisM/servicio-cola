@@ -40,3 +40,30 @@ def test_nivel_de_log_invalido():
 
 def test_la_clave_no_aparece_al_imprimir_la_configuracion():
     assert "secreta" not in repr(Config.desde_entorno(MINIMO))
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "jsonplaceholder.typicode.com",
+        "ftp://api.test",
+        "https://",
+        "https://api.test/posts",
+        "https://api.test?a=1",
+    ],
+)
+def test_no_arranca_con_una_url_de_api_que_no_sirve(url):
+    with pytest.raises(ErrorConfiguracion, match="API_URL"):
+        Config.desde_entorno({**MINIMO, "API_URL": url})
+
+
+def test_acepta_la_url_de_api_con_barra_final():
+    config = Config.desde_entorno({**MINIMO, "API_URL": "https://api.test/"})
+    assert config.api_url == "https://api.test"
+
+
+@pytest.mark.parametrize("nombre", ["RABBITMQ_COLA", "RABBITMQ_HOST", "DB_RUTA"])
+def test_no_arranca_con_un_texto_vacio(nombre):
+    with pytest.raises(ErrorConfiguracion, match=nombre):
+        Config.desde_entorno({**MINIMO, nombre: ""})
