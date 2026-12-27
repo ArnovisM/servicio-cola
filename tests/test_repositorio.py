@@ -5,19 +5,10 @@ import pytest
 from servicio.errores import ErrorBaseDatos
 from servicio.modelos import Estado, Mensaje, Resultado
 from servicio.repositorio import Repositorio
+from tests.ayudas import filas
 
 MENSAJE = Mensaje("m-1", 1, "c-1")
 EXITO = Resultado(Estado.EXITO, {"id": 1, "title": "ñ"})
-
-
-def filas(ruta):
-    con = sqlite3.connect(ruta)
-    try:
-        return con.execute(
-            "SELECT message_id, post_id, correlation_id, estado, datos FROM resultados"
-        ).fetchall()
-    finally:
-        con.close()
 
 
 def test_guarda_con_commit(tmp_path):
@@ -67,3 +58,23 @@ def test_base_bloqueada(tmp_path):
 def test_ruta_imposible(tmp_path):
     with pytest.raises(ErrorBaseDatos):
         Repositorio(str(tmp_path / "no" / "existe" / "r.db"), 1)
+
+
+def test_no_disponible_si_las_escrituras_estan_bloqueadas(tmp_path):
+    ruta = tmp_path / "r.db"
+    repo = Repositorio(str(ruta), 0.01)
+    otro = sqlite3.connect(ruta, isolation_level=None)
+    otro.execute("BEGIN IMMEDIATE")  # bloquea escrituras y permite lecturas
+    assert not repo.existe("m-1")  # leer sigue funcionando
+    assert not repo.disponible()
+    otro.execute("ROLLBACK")
+    assert repo.disponible()
+    otro.close()
+    repo.cerrar()
+
+
+def test_disponible(tmp_path):
+    repo = Repositorio(str(tmp_path / "r.db"), 1)
+    assert repo.disponible()
+    repo.cerrar()
+    assert not repo.disponible()

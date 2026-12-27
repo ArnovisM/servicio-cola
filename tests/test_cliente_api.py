@@ -1,56 +1,15 @@
-import json
-
 import pytest
 import requests
 
 from servicio.cliente_api import ClienteApi
-from servicio.config import Config
 from servicio.errores import Interrumpido, TecnicoPermanente, TecnicoTransitorio
 from servicio.modelos import Estado
-
-POST = {"userId": 1, "id": 1, "title": "t", "body": "b"}
-
-
-def respuesta(estado, cuerpo=None, **cabeceras):
-    r = requests.Response()
-    r.status_code = estado
-    r._content = cuerpo if isinstance(cuerpo, bytes) else json.dumps(cuerpo).encode()
-    r.headers.update({k.replace("_", "-"): v for k, v in cabeceras.items()})
-    return r
-
-
-class SesionFalsa:
-    """Devuelve las respuestas en orden y repite la última."""
-
-    def __init__(self, *respuestas):
-        self.respuestas = list(respuestas)
-        self.llamadas = []
-
-    def get(self, url, **opciones):
-        self.llamadas.append((url, opciones))
-        r = self.respuestas.pop(0) if len(self.respuestas) > 1 else self.respuestas[0]
-        if isinstance(r, Exception):
-            raise r
-        return r
-
-
-class EventoFalso:
-    """Reemplaza a threading.Event: anota las esperas y no espera."""
-
-    def __init__(self, detener=False):
-        self.detener = detener
-        self.esperas = []
-
-    def wait(self, segundos):
-        self.esperas.append(segundos)
-        return self.detener
-
+from tests.ayudas import CONFIG, POST, EventoFalso, SesionFalsa, respuesta
 
 def crear(*respuestas, detener=False):
-    config = Config.desde_entorno({"RABBITMQ_USER": "u", "RABBITMQ_PASSWORD": "p"})
     sesion, evento = SesionFalsa(*respuestas), EventoFalso(detener)
     # Sin azar, las esperas son exactas.
-    return ClienteApi(config, evento, sesion, azar=lambda a, b: 0), sesion, evento
+    return ClienteApi(CONFIG, evento, sesion, azar=lambda a, b: 0), sesion, evento
 
 
 def test_exito_envia_timeout_y_correlacion():

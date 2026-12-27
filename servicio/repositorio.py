@@ -59,5 +59,14 @@ class Repositorio:
             )
         return cursor.rowcount == 1
 
+    def disponible(self) -> bool:
+        """Para /health/ready: comprueba que la base acepta escrituras, sin escribir."""
+        try:
+            self._conexion.execute("BEGIN IMMEDIATE")  # pide el bloqueo de escritura
+            self._conexion.rollback()
+        except sqlite3.Error:
+            return False
+        return True
+
     def cerrar(self) -> None:
         self._conexion.close()
