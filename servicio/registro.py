@@ -39,7 +39,9 @@ class FormatoJson(logging.Formatter):
                 datos[campo] = getattr(record, campo)
         if record.exc_info:
             datos["traza"] = self.formatException(record.exc_info)
-        return json.dumps(datos, ensure_ascii=False, default=str)
+        linea = json.dumps(datos, ensure_ascii=False, default=str)
+        # Escapa lo que UTF-8 no puede escribir ("\ud800"); si no, el log se perdería.
+        return linea.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def configurar(nivel: str) -> None:

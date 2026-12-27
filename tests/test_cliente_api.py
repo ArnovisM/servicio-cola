@@ -22,6 +22,16 @@ def test_exito_envia_timeout_y_correlacion():
     assert opciones["headers"] == {"X-Correlation-ID": "c-1"}
 
 
+@pytest.mark.parametrize(
+    "correlation_id, cabecera",
+    [("c\n1", "c%0A1"), (" c-1", "%20c-1"), ("c-✓", "c-%E2%9C%93"), ("a/b:c_1.2", "a/b:c_1.2")],
+)
+def test_un_correlation_id_raro_no_impide_llamar_a_la_api(correlation_id, cabecera):
+    cliente, sesion, _ = crear(respuesta(200, POST))
+    assert cliente.consultar(1, correlation_id).estado is Estado.EXITO
+    assert sesion.llamadas[0][1]["headers"] == {"X-Correlation-ID": cabecera}
+
+
 def test_404_es_negocio_y_no_se_reintenta():
     cliente, sesion, _ = crear(respuesta(404, {}))
     assert cliente.consultar(999, "c-1").estado is Estado.NO_ENCONTRADO

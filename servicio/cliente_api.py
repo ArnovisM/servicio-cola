@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from threading import Event
 from typing import Any
+from urllib.parse import quote
 
 import requests
 
@@ -60,7 +61,8 @@ class ClienteApi:
         try:
             respuesta = self._sesion.get(
                 f"{self._config.api_url}/posts/{post_id}",
-                headers={"X-Correlation-ID": correlation_id},
+                # quote: un espacio o un salto de línea no son válidos en una cabecera.
+                headers={"X-Correlation-ID": quote(correlation_id, safe="/:")},
                 timeout=(self._config.api_timeout_conexion, self._config.api_timeout_lectura),
                 allow_redirects=False,  # cada redirección sumaría otro timeout
             )
