@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+import requests
+
 # requests aplica el timeout de conexión a cada IP; la API publica dos IPv4.
 IPS_API = 2
 # Esperas posibles por bloqueo de SQLite: consulta previa, INSERT y COMMIT.
@@ -25,9 +27,14 @@ def _texto(entorno: Mapping[str, str], nombre: str, defecto: str = "") -> str:
 def _servidor(entorno: Mapping[str, str], nombre: str, defecto: str) -> str:
     """Solo https://servidor. Una ruta de más daría 404 falsos, que se guardarían."""
     url = _texto(entorno, nombre, defecto).rstrip("/")
-    partes = urlsplit(url)
-    sobra = partes.path or partes.query or partes.fragment
-    if partes.scheme not in ("http", "https") or not partes.hostname or sobra:
+    try:
+        partes = urlsplit(url)
+        requests.Request("GET", url).prepare()  # el mismo criterio que usará el cliente
+        sobra = partes.path or partes.query or partes.fragment
+        valida = partes.scheme in ("http", "https") and partes.hostname and not sobra
+    except ValueError:  # InvalidURL de requests también es un ValueError
+        valida = False
+    if not valida:
         raise ErrorConfiguracion(f"{nombre} debe ser como https://servidor, sin ruta: {url!r}")
     return url
 

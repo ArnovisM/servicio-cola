@@ -51,6 +51,11 @@ def test_la_clave_no_aparece_al_imprimir_la_configuracion():
         "https://",
         "https://api.test/posts",
         "https://api.test?a=1",
+        "https://[",
+        "http://api.test:abc",
+        "http://api.test:99999",
+        "http://api test",
+        "http://:80",
     ],
 )
 def test_no_arranca_con_una_url_de_api_que_no_sirve(url):
