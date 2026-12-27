@@ -1,0 +1,81 @@
+"""Configuración leída del entorno y validada al arrancar."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+# requests aplica el timeout de conexión a cada IP; la API publica dos IPv4.
+IPS_API = 2
+# Esperas posibles por bloqueo de SQLite: consulta previa, INSERT y COMMIT.
+ESPERAS_DB = 3
+
+
+class ErrorConfiguracion(Exception):
+    """Falta una variable o su valor no sirve."""
+
+
+def _obligatoria(entorno: Mapping[str, str], nombre: str) -> str:
+    valor = entorno.get(nombre, "")
+    if not valor:
+        raise ErrorConfiguracion(f"Falta la variable obligatoria {nombre}")
+    return valor
+
+
+def _numero(entorno: Mapping[str, str], nombre: str, defecto: float, tipo: type = float):
+    texto = entorno.get(nombre, str(defecto))
+    try:
+        valor = tipo(texto)
+    except ValueError:
+        raise ErrorConfiguracion(f"{nombre} debe ser un número: {texto!r}") from None
+    if not valor > 0:  # escrito así también rechaza "nan"
+        raise ErrorConfiguracion(f"{nombre} debe ser mayor que 0: {texto!r}")
+    return valor
+
+
+@dataclass(frozen=True)
+class Config:
+    rabbitmq_user: str
+    rabbitmq_password: str = field(repr=False)
+    rabbitmq_host: str
+    rabbitmq_port: int
+    rabbitmq_cola: str
+    rabbitmq_heartbeat: int
+    api_url: str
+    api_reintentos: int
+    api_espera_base: float
+    api_espera_tope: float
+    api_timeout_conexion: float
+    api_timeout_lectura: float
+    db_ruta: str
+    db_timeout: float
+
+    @classmethod
+    def desde_entorno(cls, entorno: Mapping[str, str]) -> "Config":
+        config = cls(
+            rabbitmq_user=_obligatoria(entorno, "RABBITMQ_USER"),
+            rabbitmq_password=_obligatoria(entorno, "RABBITMQ_PASSWORD"),
+            rabbitmq_host=entorno.get("RABBITMQ_HOST", "localhost"),
+            rabbitmq_port=_numero(entorno, "RABBITMQ_PORT", 5672, int),
+            rabbitmq_cola=entorno.get("RABBITMQ_COLA", "posts"),
+            rabbitmq_heartbeat=_numero(entorno, "RABBITMQ_HEARTBEAT", 120, int),
+            api_url=entorno.get("API_URL", "https://jsonplaceholder.typicode.com"),
+            api_reintentos=_numero(entorno, "API_REINTENTOS", 3, int),
+            api_espera_base=_numero(entorno, "API_ESPERA_BASE", 1),
+            api_espera_tope=_numero(entorno, "API_ESPERA_TOPE", 5),
+            api_timeout_conexion=_numero(entorno, "API_TIMEOUT_CONEXION", 3),
+            api_timeout_lectura=_numero(entorno, "API_TIMEOUT_LECTURA", 5),
+            db_ruta=entorno.get("DB_RUTA", "resultados.db"),
+            db_timeout=_numero(entorno, "DB_TIMEOUT", 5),
+        )
+        if config.peor_caso_por_mensaje() >= config.rabbitmq_heartbeat:
+            raise ErrorConfiguracion(
+                f"RABBITMQ_HEARTBEAT ({config.rabbitmq_heartbeat} s) debe superar el peor "
+                f"caso por mensaje ({config.peor_caso_por_mensaje():g} s)"
+            )
+        return config
+
+    def peor_caso_por_mensaje(self) -> float:
+        """Segundos que puede tardar un mensaje. pika no atiende heartbeats mientras tanto."""
+        llamada = IPS_API * self.api_timeout_conexion + self.api_timeout_lectura
+        llamadas = (self.api_reintentos + 1) * llamada
+        esperas = self.api_reintentos * self.api_espera_tope
+        return llamadas + esperas + ESPERAS_DB * self.db_timeout
