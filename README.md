@@ -120,17 +120,26 @@ docker compose exec -T servicio python -m scripts.reprocesar_dlq
 
 Mueve una sola vez los mensajes que hay en ese momento. Los que ya estaban guardados se descartan como duplicados, y los malformados vuelven a la DLQ.
 
-## Pruebas
+## Pruebas y calidad
 
-Con Python 3.12, sin Docker ni red:
-
+Con Python 3.12, sin Docker:
 ```bash
 python -m venv .venv
 source .venv/bin/activate      # en Git Bash: source .venv/Scripts/activate
 pip install -r requirements-dev.txt
+pre-commit install             # una vez por clon: revisa cada commit
+```
+
+Antes de abrir un pull request, los dos deben pasar:
+
+```bash
+pre-commit run --all-files     # Ruff: errores, imports, nombres y formato
 pytest
 ```
 
+La primera ejecución de `pre-commit` descarga Ruff; las siguientes no necesitan red. Si un commit se detiene, `ruff check --fix .` corrige lo automático y el formateador ya dejó sus cambios: revísalos, agrégalos con `git add` y repite el commit.
+
+Las reglas y su única excepción están en `ruff.toml`. La versión de Ruff aparece ahí, en `requirements-dev.txt` y en `.pre-commit-config.yaml`: cámbiala en los tres.
 ## Decisiones
 
 - **Ack después del commit, y `UNIQUE` sobre `message_id`.** Si el proceso muere entre ambos, RabbitMQ reentrega el mensaje y la base descarta el duplicado.
@@ -151,6 +160,7 @@ pytest
 
 ## Pendientes
 
+- **Ejecutar las pruebas y Ruff en CI:** hoy dependen de cada persona, porque un hook se puede saltar con `--no-verify`.
 - **Pausar el consumo si la API cae:** útil con volúmenes altos; se dejó fuera por simplicidad.
 - **Garantizar el paso a la DLQ:** pide colas quorum con `at-least-once`; se dejó fuera por simplicidad.
 - **Reemplazar `BlockingConnection`:** pika 1.5 la marca como obsoleta y la quitará en la 2.0. La versión está fijada; el reemplazo usa otro hilo y complica el código.

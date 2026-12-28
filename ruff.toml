@@ -1,0 +1,11 @@
+# La misma versión que requirements-dev.txt y .pre-commit-config.yaml. Si difieren, Ruff falla.
+required-version = "==0.17.8"
+target-version = "py312"
+line-length = 99  # el máximo que admite PEP 8 si el equipo lo acuerda
+
+[lint]
+# E, W: estilo PEP 8. F: errores. I: imports. N: nombres. B: fallas comunes. UP: sintaxis actual.
+select = ["E", "W", "F", "I", "N", "B", "UP"]
+# N818 pide que toda excepción termine en "Error". Aquí los nombres están en español
+# (ErrorBaseDatos, MensajeInvalido) y cumplirla daría híbridos como MensajeInvalidoError.
+ignore = ["N818"]
