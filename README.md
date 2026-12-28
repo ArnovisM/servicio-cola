@@ -120,6 +120,43 @@ docker compose exec -T servicio python -m scripts.reprocesar_dlq
 
 Mueve una sola vez los mensajes que hay en ese momento. Los que ya estaban guardados se descartan como duplicados, y los malformados vuelven a la DLQ.
 
+## Arquitectura
+
+Es un solo proceso, dividido en módulos por responsabilidad, que atiende un mensaje a la vez. Solo `/health` se atiende en hilos aparte, que no tocan RabbitMQ ni SQLite.
+
+```mermaid
+flowchart TD
+    Q[(cola posts)] --> C[consumidor]
+    C --> P[procesador]
+    P -->|"1) ¿ya existe?"| R[repositorio: SQLite]
+    P -->|"2) consulta con reintentos"| A[cliente_api: API externa]
+    P -->|"3) guarda y hace commit"| R
+    P -->|decisión| D{consumidor aplica}
+    D -->|guardado o duplicado| K[ack]
+    D -->|inválido, falla técnica o error no previsto| X[(posts.dlq)]
+    D -->|SIGTERM en una espera, o base caída| Q
+```
+
+Si la conexión con RabbitMQ se cae antes del ack, la decisión no llega a aplicarse: RabbitMQ vuelve a entregar el mensaje y, si ya estaba guardado, se descarta como duplicado.
+
+| Módulo | Responsabilidad | Usa |
+|---|---|---|
+| `__main__` | Lee la configuración, crea los objetos y registra las señales | Todos, menos `modelos` |
+| `consumidor` | Lo único del servicio que habla con RabbitMQ: conexión, colas, ack y nack | `procesador`, `repositorio`, `salud`, `config`, `registro`, `apagado` |
+| `procesador` | Ordena los pasos y convierte cada resultado o error en una decisión | `repositorio`, `cliente_api`, `modelos`, `errores` |
+| `cliente_api` | Llama a la API, reintenta y valida la respuesta | `config`, `modelos`, `errores`, `apagado` |
+| `repositorio` | Guarda en SQLite sin duplicar | `modelos`, `errores` |
+| `modelos` | Valida el mensaje y define los datos que circulan | `errores`, `registro` |
+| `errores` | Define los errores y qué se reintenta | |
+| `config`, `registro`, `salud`, `apagado` | Variables, logs, `/health` y aviso de parada | |
+
+Las dependencias van en un solo sentido, sin ciclos: `consumidor` → `procesador` → `cliente_api` y `repositorio`. El consumidor también usa `repositorio`, solo para comprobar si la base está disponible.
+
+- **Procesador separado del consumidor:** el procesador decide y el consumidor ejecuta esa decisión en RabbitMQ. Así las reglas se prueban sin broker, y cambiar `pika` no las toca.
+- **Persistencia separada del cliente HTTP:** fallan de forma distinta. Si falla la API, el mensaje va a la DLQ después de los reintentos que correspondan; si falla la base, vuelve a la cola.
+
+No es arquitectura hexagonal ni Clean Architecture: el procesador usa directamente las clases `Repositorio` y `ClienteApi`, sin interfaces, y `errores` conoce `requests`. Con una sola base y una sola API, esas capas no aportarían nada todavía.
+
 ## Pruebas y calidad
 
 Con Python 3.12, sin Docker:
