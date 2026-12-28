@@ -55,7 +55,13 @@ class Repositorio:
             cursor = self._conexion.execute(
                 "INSERT INTO resultados (message_id, post_id, correlation_id, estado, datos) "
                 "VALUES (?, ?, ?, ?, ?) ON CONFLICT(message_id) DO NOTHING",
-                (mensaje.message_id, mensaje.post_id, mensaje.correlation_id, resultado.estado, datos),
+                (
+                    mensaje.message_id,
+                    mensaje.post_id,
+                    mensaje.correlation_id,
+                    resultado.estado,
+                    datos,
+                ),
             )
         return cursor.rowcount == 1
 

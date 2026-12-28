@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import pytest
 from pika.exceptions import AMQPConnectionError, ConnectionClosedByBroker
 
-from servicio.cliente_api import ClienteApi
 from servicio import consumidor, registro
+from servicio.cliente_api import ClienteApi
 from servicio.consumidor import Consumidor
 from servicio.procesador import Procesador
 from servicio.repositorio import Repositorio
@@ -50,7 +50,9 @@ class CanalFalso:
         self.entorno.eventos.append(("ack", len(filas(self.entorno.ruta))))
 
     def basic_nack(self, delivery_tag, requeue):
-        self.entorno.eventos.append(("reencolar" if requeue else "dlq", len(filas(self.entorno.ruta))))
+        self.entorno.eventos.append(
+            ("reencolar" if requeue else "dlq", len(filas(self.entorno.ruta)))
+        )
 
 
 class Entorno:
@@ -74,7 +76,12 @@ class Entorno:
             return SimpleNamespace(channel=lambda: canal, is_open=False)
 
         Consumidor(
-            CONFIG, Procesador(self.repo, self.cliente), self.repo, self.salud, self.detener, conectar
+            CONFIG,
+            Procesador(self.repo, self.cliente),
+            self.repo,
+            self.salud,
+            self.detener,
+            conectar,
         ).ejecutar()
 
 
@@ -216,7 +223,9 @@ def test_las_colas_son_durables_y_la_principal_apunta_a_la_dlq():
     canal = SimpleNamespace(
         exchange_declare=lambda nombre, **k: colas.update({nombre: k}),
         queue_declare=lambda nombre, **k: colas.update({nombre: k}),
-        queue_bind=lambda cola, exchange, routing_key: colas.update(enlace=(cola, exchange, routing_key)),
+        queue_bind=lambda cola, exchange, routing_key: colas.update(
+            enlace=(cola, exchange, routing_key)
+        ),
     )
     consumidor.declarar_colas(canal, "posts")
     assert all(colas[n]["durable"] for n in ("posts", "posts.dlq", "posts.dlx"))

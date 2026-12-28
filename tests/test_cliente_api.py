@@ -6,6 +6,7 @@ from servicio.errores import Interrumpido, TecnicoPermanente, TecnicoTransitorio
 from servicio.modelos import Estado
 from tests.ayudas import CONFIG, POST, EventoFalso, SesionFalsa, respuesta
 
+
 def crear(*respuestas, detener=False):
     sesion, evento = SesionFalsa(*respuestas), EventoFalso(detener)
     # Sin azar, las esperas son exactas.

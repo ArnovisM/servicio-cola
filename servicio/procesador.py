@@ -3,7 +3,6 @@
 import logging
 from enum import StrEnum
 
-from servicio import registro
 from servicio.cliente_api import ClienteApi
 from servicio.errores import (
     ErrorBaseDatos,
